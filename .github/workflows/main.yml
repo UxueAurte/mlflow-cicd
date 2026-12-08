@@ -4,8 +4,8 @@ on: push
 
 jobs:
   test:
-    name: Tests
-    runs-on: ubuntu-latest
+    name: Entrenamiento y validación
+    runs-on: self-hosted
 
     steps:
       - name: Descargar el repositorio
@@ -14,14 +14,36 @@ jobs:
       - name: Configurar Python
         uses: actions/setup-python@v5
         with:
-          python-version: "3.14"
+          python-version: "3.12"
 
       - name: Instalar dependencias
         run: |
           python -m pip install --upgrade pip
-          python -m pip install mlflow scikit-learn skops
+          python -m pip install -r requirements.txt
 
-      - name: Ejecutar codigo
+      - name: Ejecutar entrenamiento
         env:
           MLFLOW_TRACKING_URI: ${{ vars.MLFLOW_URI }}
         run: python regresion.py
+
+  docker:
+    name: Construir y publicar imagen
+    needs: test
+    runs-on: self-hosted
+
+    steps:
+      - name: Descargar el repositorio
+        uses: actions/checkout@v4
+
+      - name: Iniciar sesión en Docker Hub
+        uses: docker/login-action@v4
+        with:
+          username: ${{ vars.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Construir y publicar imagen
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: ${{ vars.DOCKERHUB_USERNAME }}/mlflow-cicd:latest
